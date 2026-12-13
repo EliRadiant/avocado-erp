@@ -1,0 +1,20 @@
+{
+  "name": "avocado-factory-platform",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev --workspace @avocado/api\" \"npm run dev --workspace @avocado/web\"",
+    "build": "npm run build --workspace @avocado/api && npm run build --workspace @avocado/web",
+    "typecheck": "npm run typecheck --workspace @avocado/api && npm run typecheck --workspace @avocado/web",
+    "test": "npm run test --workspace @avocado/api",
+    "db:migrate": "npm run db:migrate --workspace @avocado/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "docker": {
+  "cliPluginsExtraDirs": ["/usr/local/lib/docker/cli-plugins"]
+  }
+}
