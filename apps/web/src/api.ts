@@ -1,4 +1,5 @@
-const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+//const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const apiUrl = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:3001" : "");
 let csrfToken = "";
 
 export type RoleId = "admin" | "production_manager" | "finance" | "operations_manager";

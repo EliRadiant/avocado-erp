@@ -26,10 +26,13 @@ import {
 const configSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   CORS_ORIGIN: z.string().url().default("http://localhost:5173"),
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
 });
 const config = configSchema.parse(process.env);
 const app = express();
+app.set("trust proxy", 1);
 
 app.use(cors({ origin: config.CORS_ORIGIN, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
@@ -60,7 +63,9 @@ const forgotPasswordLimiter = rateLimit({
   limit: 6,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many requests. Please contact your factory administrator." },
+  message: {
+    error: "Too many requests. Please contact your factory administrator.",
+  },
 });
 
 app.get("/api/health", async (_request, response) => {
@@ -73,7 +78,9 @@ function hashToken(token: string) {
 }
 
 function cookieToken(request: express.Request) {
-  const cookie = request.headers.cookie?.split(";").map((part) => part.trim())
+  const cookie = request.headers.cookie
+    ?.split(";")
+    .map((part) => part.trim())
     .find((part) => part.startsWith(`${sessionCookie}=`));
   return cookie ? cookie.slice(sessionCookie.length + 1) : null;
 }
@@ -111,7 +118,9 @@ async function requireAuthentication(
     [hashToken(token)],
   );
   if (result.rowCount === 0) {
-    response.status(401).json({ error: "Your session has expired. Please sign in again." });
+    response
+      .status(401)
+      .json({ error: "Your session has expired. Please sign in again." });
     return;
   }
   const row = result.rows[0];
@@ -128,21 +137,37 @@ async function requireAuthentication(
 }
 
 function authorize(permission: Permission) {
-  return (request: express.Request, response: express.Response, next: express.NextFunction) => {
+  return (
+    request: express.Request,
+    response: express.Response,
+    next: express.NextFunction,
+  ) => {
     const auth = (request as AuthenticatedRequest).auth;
     if (!auth?.permissions.includes(permission)) {
-      response.status(403).json({ error: "You do not have permission to perform this action." });
+      response
+        .status(403)
+        .json({ error: "You do not have permission to perform this action." });
       return;
     }
     next();
   };
 }
 
-function requireCsrf(request: express.Request, response: express.Response, next: express.NextFunction) {
+function requireCsrf(
+  request: express.Request,
+  response: express.Response,
+  next: express.NextFunction,
+) {
   const auth = (request as AuthenticatedRequest).auth;
-  if (request.get("origin") !== config.CORS_ORIGIN ||
-      request.get("x-csrf-token") !== auth?.csrfToken) {
-    response.status(403).json({ error: "Request verification failed. Refresh the page and try again." });
+  if (
+    request.get("origin") !== config.CORS_ORIGIN ||
+    request.get("x-csrf-token") !== auth?.csrfToken
+  ) {
+    response
+      .status(403)
+      .json({
+        error: "Request verification failed. Refresh the page and try again.",
+      });
     return;
   }
   next();
@@ -157,7 +182,10 @@ app.post("/api/auth/login", loginLimiter, async (request, response) => {
     [input.email],
   );
   const user = result.rows[0];
-  const validPassword = await bcrypt.compare(input.password, user?.passwordHash ?? dummyPasswordHash);
+  const validPassword = await bcrypt.compare(
+    input.password,
+    user?.passwordHash ?? dummyPasswordHash,
+  );
   if (!user || !validPassword) {
     response.status(401).json({ error: "Email or password is incorrect." });
     return;
@@ -189,23 +217,27 @@ app.post("/api/auth/login", loginLimiter, async (request, response) => {
   });
 });
 
-app.post("/api/auth/forgot-password", forgotPasswordLimiter, async (request, response) => {
-  if (request.get("origin") !== config.CORS_ORIGIN) {
-    response.status(403).json({ error: "Request verification failed." });
-    return;
-  }
-  const input = forgotPasswordRequestSchema.parse(request.body);
-  await pool.query(
-    `INSERT INTO password_reset_requests (email, role_id)
+app.post(
+  "/api/auth/forgot-password",
+  forgotPasswordLimiter,
+  async (request, response) => {
+    if (request.get("origin") !== config.CORS_ORIGIN) {
+      response.status(403).json({ error: "Request verification failed." });
+      return;
+    }
+    const input = forgotPasswordRequestSchema.parse(request.body);
+    await pool.query(
+      `INSERT INTO password_reset_requests (email, role_id)
      VALUES ($1, $2)
      ON CONFLICT (email, role_id) WHERE status = 'pending'
      DO UPDATE SET requested_at = now()`,
-    [input.email, input.roleId],
-  );
-  response.status(202).json({
-    message: "Your request has been sent to an Admin for review.",
-  });
-});
+      [input.email, input.roleId],
+    );
+    response.status(202).json({
+      message: "Your request has been sent to an Admin for review.",
+    });
+  },
+);
 
 app.use("/api", requireAuthentication);
 app.use("/api", (request, response, next) => {
@@ -217,7 +249,9 @@ app.use("/api", (request, response, next) => {
     "/api/auth/logout",
   ];
   if (auth.mustChangePassword && !allowedDuringPasswordChange.includes(path)) {
-    response.status(403).json({ error: "Change your temporary password before continuing." });
+    response
+      .status(403)
+      .json({ error: "Change your temporary password before continuing." });
     return;
   }
   next();
@@ -247,7 +281,10 @@ app.get("/api/auth/session", (request, response) => {
 
 app.post("/api/auth/logout", async (request, response) => {
   const token = cookieToken(request);
-  if (token) await pool.query("DELETE FROM app_sessions WHERE token_hash = $1", [hashToken(token)]);
+  if (token)
+    await pool.query("DELETE FROM app_sessions WHERE token_hash = $1", [
+      hashToken(token),
+    ]);
   response.clearCookie(sessionCookie, {
     httpOnly: true,
     secure: config.NODE_ENV === "production",
@@ -302,82 +339,106 @@ app.get("/api/users", authorize("users:manage"), async (_request, response) => {
   response.json(result.rows);
 });
 
-app.get("/api/password-reset-requests", authorize("users:manage"), async (_request, response) => {
-  const result = await pool.query(
-    `SELECT id, email, role_id AS "roleId", requested_at AS "requestedAt"
+app.get(
+  "/api/password-reset-requests",
+  authorize("users:manage"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `SELECT id, email, role_id AS "roleId", requested_at AS "requestedAt"
      FROM password_reset_requests
      WHERE status = 'pending'
      ORDER BY requested_at ASC
      LIMIT 100`,
-  );
-  response.json(result.rows);
-});
-
-app.post("/api/password-reset-requests/:id/resolve", authorize("users:manage"), async (request, response) => {
-  const input = resolvePasswordResetSchema.parse(request.body);
-  const auth = (request as AuthenticatedRequest).auth!;
-  const requestId = z.string().uuid().parse(request.params.id);
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const resetRequest = await client.query(
-      `SELECT id, email, role_id, status FROM password_reset_requests
-       WHERE id = $1 FOR UPDATE`,
-      [requestId],
     );
-    if (resetRequest.rowCount === 0) {
-      await client.query("ROLLBACK");
-      response.status(404).json({ error: "Password reset request not found." });
-      return;
-    }
-    if (resetRequest.rows[0].status !== "pending") {
-      await client.query("ROLLBACK");
-      response.status(409).json({ error: "This password reset request has already been resolved." });
-      return;
-    }
+    response.json(result.rows);
+  },
+);
 
-    if (input.action === "reset") {
-      const target = await client.query(
-        `SELECT u.id FROM app_users u
+app.post(
+  "/api/password-reset-requests/:id/resolve",
+  authorize("users:manage"),
+  async (request, response) => {
+    const input = resolvePasswordResetSchema.parse(request.body);
+    const auth = (request as AuthenticatedRequest).auth!;
+    const requestId = z.string().uuid().parse(request.params.id);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const resetRequest = await client.query(
+        `SELECT id, email, role_id, status FROM password_reset_requests
+       WHERE id = $1 FOR UPDATE`,
+        [requestId],
+      );
+      if (resetRequest.rowCount === 0) {
+        await client.query("ROLLBACK");
+        response
+          .status(404)
+          .json({ error: "Password reset request not found." });
+        return;
+      }
+      if (resetRequest.rows[0].status !== "pending") {
+        await client.query("ROLLBACK");
+        response
+          .status(409)
+          .json({
+            error: "This password reset request has already been resolved.",
+          });
+        return;
+      }
+
+      if (input.action === "reset") {
+        const target = await client.query(
+          `SELECT u.id FROM app_users u
          JOIN app_user_roles ur ON ur.user_id = u.id
          WHERE lower(u.email) = $1 AND ur.role_id = $2 AND u.active
          FOR UPDATE OF u`,
-        [resetRequest.rows[0].email, resetRequest.rows[0].role_id],
-      );
-      if (target.rowCount === 0) {
-        await client.query("ROLLBACK");
-        response.status(404).json({ error: "No active account matches that email and role." });
-        return;
-      }
-      if (target.rows[0].id === auth.id) {
-        await client.query("ROLLBACK");
-        response.status(400).json({ error: "Ask another Admin to reset your own password." });
-        return;
-      }
-      await client.query(
-        `UPDATE app_users
+          [resetRequest.rows[0].email, resetRequest.rows[0].role_id],
+        );
+        if (target.rowCount === 0) {
+          await client.query("ROLLBACK");
+          response
+            .status(404)
+            .json({ error: "No active account matches that email and role." });
+          return;
+        }
+        if (target.rows[0].id === auth.id) {
+          await client.query("ROLLBACK");
+          response
+            .status(400)
+            .json({ error: "Ask another Admin to reset your own password." });
+          return;
+        }
+        await client.query(
+          `UPDATE app_users
          SET password_hash = $1, must_change_password = true, updated_at = now()
          WHERE id = $2`,
-        [await bcrypt.hash(input.temporaryPassword, 12), target.rows[0].id],
-      );
-      await client.query("DELETE FROM app_sessions WHERE user_id = $1", [target.rows[0].id]);
-    }
+          [await bcrypt.hash(input.temporaryPassword, 12), target.rows[0].id],
+        );
+        await client.query("DELETE FROM app_sessions WHERE user_id = $1", [
+          target.rows[0].id,
+        ]);
+      }
 
-    await client.query(
-      `UPDATE password_reset_requests
+      await client.query(
+        `UPDATE password_reset_requests
        SET status = $1, resolved_at = now(), resolved_by = $2
        WHERE id = $3`,
-      [input.action === "reset" ? "completed" : "dismissed", auth.id, requestId],
-    );
-    await client.query("COMMIT");
-    response.status(204).end();
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-});
+        [
+          input.action === "reset" ? "completed" : "dismissed",
+          auth.id,
+          requestId,
+        ],
+      );
+      await client.query("COMMIT");
+      response.status(204).end();
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+);
 
 app.post("/api/users", authorize("users:manage"), async (request, response) => {
   const input = userCreateSchema.parse(request.body);
@@ -391,10 +452,15 @@ app.post("/api/users", authorize("users:manage"), async (request, response) => {
       [input.email, input.fullName, await bcrypt.hash(input.password, 12)],
     );
     for (const role of new Set(input.roles)) {
-      await client.query("INSERT INTO app_user_roles (user_id, role_id) VALUES ($1, $2)", [user.rows[0].id, role]);
+      await client.query(
+        "INSERT INTO app_user_roles (user_id, role_id) VALUES ($1, $2)",
+        [user.rows[0].id, role],
+      );
     }
     await client.query("COMMIT");
-    response.status(201).json({ ...user.rows[0], roles: [...new Set(input.roles)] });
+    response
+      .status(201)
+      .json({ ...user.rows[0], roles: [...new Set(input.roles)] });
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -403,83 +469,116 @@ app.post("/api/users", authorize("users:manage"), async (request, response) => {
   }
 });
 
-app.patch("/api/users/:id", authorize("users:manage"), async (request, response) => {
-  const input = userUpdateSchema.parse(request.body);
-  const auth = (request as AuthenticatedRequest).auth!;
-  const userId = z.string().uuid().parse(request.params.id);
-  if (auth.id === userId && !input.active) {
-    response.status(400).json({ error: "You cannot deactivate your own account." });
-    return;
-  }
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(8347219)");
-    const target = await client.query(
-      `SELECT u.id, u.active, exists(
-         SELECT 1 FROM app_user_roles WHERE user_id = u.id AND role_id = 'admin'
-       ) AS is_admin FROM app_users u WHERE u.id = $1 FOR UPDATE`,
-      [userId],
-    );
-    if (target.rowCount === 0) {
-      await client.query("ROLLBACK");
-      response.status(404).json({ error: "User not found." });
+app.patch(
+  "/api/users/:id",
+  authorize("users:manage"),
+  async (request, response) => {
+    const input = userUpdateSchema.parse(request.body);
+    const auth = (request as AuthenticatedRequest).auth!;
+    const userId = z.string().uuid().parse(request.params.id);
+    if (auth.id === userId && !input.active) {
+      response
+        .status(400)
+        .json({ error: "You cannot deactivate your own account." });
       return;
     }
-    const roles = [...new Set(input.roles)];
-    if (target.rows[0].is_admin && (!input.active || !roles.includes("admin"))) {
-      const activeAdmins = await client.query(
-        `SELECT count(*)::int AS count FROM app_users u
-         JOIN app_user_roles ur ON ur.user_id = u.id AND ur.role_id = 'admin'
-         WHERE u.active AND u.id <> $1`,
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(8347219)");
+      const target = await client.query(
+        `SELECT u.id, u.active, exists(
+         SELECT 1 FROM app_user_roles WHERE user_id = u.id AND role_id = 'admin'
+       ) AS is_admin FROM app_users u WHERE u.id = $1 FOR UPDATE`,
         [userId],
       );
-      if (activeAdmins.rows[0].count < 1) {
+      if (target.rowCount === 0) {
         await client.query("ROLLBACK");
-        response.status(409).json({ error: "At least one active Admin account must remain." });
+        response.status(404).json({ error: "User not found." });
         return;
       }
+      const roles = [...new Set(input.roles)];
+      if (
+        target.rows[0].is_admin &&
+        (!input.active || !roles.includes("admin"))
+      ) {
+        const activeAdmins = await client.query(
+          `SELECT count(*)::int AS count FROM app_users u
+         JOIN app_user_roles ur ON ur.user_id = u.id AND ur.role_id = 'admin'
+         WHERE u.active AND u.id <> $1`,
+          [userId],
+        );
+        if (activeAdmins.rows[0].count < 1) {
+          await client.query("ROLLBACK");
+          response
+            .status(409)
+            .json({ error: "At least one active Admin account must remain." });
+          return;
+        }
+      }
+      await client.query(
+        "UPDATE app_users SET active = $1, updated_at = now() WHERE id = $2",
+        [input.active, userId],
+      );
+      await client.query("DELETE FROM app_user_roles WHERE user_id = $1", [
+        userId,
+      ]);
+      for (const role of roles) {
+        await client.query(
+          "INSERT INTO app_user_roles (user_id, role_id) VALUES ($1, $2)",
+          [userId, role],
+        );
+      }
+      await client.query("COMMIT");
+      if (!input.active)
+        await pool.query("DELETE FROM app_sessions WHERE user_id = $1", [
+          userId,
+        ]);
+      response.json({ id: userId, active: input.active, roles });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
-    await client.query("UPDATE app_users SET active = $1, updated_at = now() WHERE id = $2", [input.active, userId]);
-    await client.query("DELETE FROM app_user_roles WHERE user_id = $1", [userId]);
-    for (const role of roles) {
-      await client.query("INSERT INTO app_user_roles (user_id, role_id) VALUES ($1, $2)", [userId, role]);
-    }
-    await client.query("COMMIT");
-    if (!input.active) await pool.query("DELETE FROM app_sessions WHERE user_id = $1", [userId]);
-    response.json({ id: userId, active: input.active, roles });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-});
+  },
+);
 
-app.get("/api/farmers", authorize("farmers:read"), async (_request, response) => {
-  const result = await pool.query(
-    `SELECT id, farmer_code AS "farmerCode", full_name AS "fullName",
+app.get(
+  "/api/farmers",
+  authorize("farmers:read"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `SELECT id, farmer_code AS "farmerCode", full_name AS "fullName",
             phone, village, created_at AS "createdAt"
      FROM farmers ORDER BY full_name`,
-  );
-  response.json(result.rows);
-});
+    );
+    response.json(result.rows);
+  },
+);
 
-app.post("/api/farmers", authorize("farmers:write"), async (request, response) => {
-  const input = farmerInputSchema.parse(request.body);
-  const result = await pool.query(
-    `INSERT INTO farmers (full_name, phone, village)
+app.post(
+  "/api/farmers",
+  authorize("farmers:write"),
+  async (request, response) => {
+    const input = farmerInputSchema.parse(request.body);
+    const result = await pool.query(
+      `INSERT INTO farmers (full_name, phone, village)
      VALUES ($1, $2, $3)
      RETURNING id, farmer_code AS "farmerCode", full_name AS "fullName",
                phone, village, created_at AS "createdAt"`,
-    [input.fullName, input.phone || null, input.village || null],
-  );
-  response.status(201).json(result.rows[0]);
-});
+      [input.fullName, input.phone || null, input.village || null],
+    );
+    response.status(201).json(result.rows[0]);
+  },
+);
 
-app.get("/api/intakes", authorize("intakes:read"), async (_request, response) => {
-  const result = await pool.query(
-    `SELECT i.id, i.intake_code AS "intakeCode", i.received_at AS "receivedAt",
+app.get(
+  "/api/intakes",
+  authorize("intakes:read"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `SELECT i.id, i.intake_code AS "intakeCode", i.received_at AS "receivedAt",
             i.variety, i.gross_weight_kg AS "grossWeightKg",
             i.tare_weight_kg AS "tareWeightKg", i.net_weight_kg AS "netWeightKg",
             i.rejected_weight_kg AS "rejectedWeightKg",
@@ -493,68 +592,83 @@ app.get("/api/intakes", authorize("intakes:read"), async (_request, response) =>
      LEFT JOIN inventory_batches b ON b.id = i.batch_id
      ORDER BY i.received_at DESC
      LIMIT 100`,
-  );
-  response.json(result.rows);
-});
+    );
+    response.json(result.rows);
+  },
+);
 
-app.post("/api/intakes", authorize("intakes:write"), async (request, response) => {
-  const input = intakeInputSchema.parse(request.body);
-  const client = await pool.connect();
+app.post(
+  "/api/intakes",
+  authorize("intakes:write"),
+  async (request, response) => {
+    const input = intakeInputSchema.parse(request.body);
+    const client = await pool.connect();
 
-  try {
-    await client.query("BEGIN");
-    const batch = await client.query(
-      `INSERT INTO inventory_batches (batch_code, item_name, quantity, unit, location)
+    try {
+      await client.query("BEGIN");
+      const batch = await client.query(
+        `INSERT INTO inventory_batches (batch_code, item_name, quantity, unit, location)
        VALUES ('FRUIT-' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS') || '-' || substr(gen_random_uuid()::text, 1, 8),
                $1 || ' avocado fruit', $2, 'kg', 'Raw Fruit Store')
        RETURNING id, batch_code`,
-      [input.variety, input.grossWeightKg - input.tareWeightKg - input.rejectedWeightKg],
-    );
-    const intake = await client.query(
-      `INSERT INTO fruit_intakes
+        [
+          input.variety,
+          input.grossWeightKg - input.tareWeightKg - input.rejectedWeightKg,
+        ],
+      );
+      const intake = await client.query(
+        `INSERT INTO fruit_intakes
          (farmer_id, variety, gross_weight_kg, tare_weight_kg, rejected_weight_kg,
           dry_matter_percent, price_per_kg, batch_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id, intake_code AS "intakeCode", received_at AS "receivedAt",
                  net_weight_kg AS "netWeightKg", accepted_weight_kg AS "acceptedWeightKg",
                  total_amount AS "totalAmount"`,
-      [
-        input.farmerId,
-        input.variety,
-        input.grossWeightKg,
-        input.tareWeightKg,
-        input.rejectedWeightKg,
-        input.dryMatterPercent,
-        input.pricePerKg,
-        batch.rows[0].id,
-      ],
-    );
-    await client.query("COMMIT");
-    response.status(201).json({
-      ...intake.rows[0],
-      batchCode: batch.rows[0].batch_code,
-    });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-});
+        [
+          input.farmerId,
+          input.variety,
+          input.grossWeightKg,
+          input.tareWeightKg,
+          input.rejectedWeightKg,
+          input.dryMatterPercent,
+          input.pricePerKg,
+          batch.rows[0].id,
+        ],
+      );
+      await client.query("COMMIT");
+      response.status(201).json({
+        ...intake.rows[0],
+        batchCode: batch.rows[0].batch_code,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+);
 
-app.get("/api/inventory-batches", authorize("inventory:read"), async (_request, response) => {
-  const result = await pool.query(
-    `SELECT id, batch_code AS "batchCode", item_name AS "itemName",
+app.get(
+  "/api/inventory-batches",
+  authorize("inventory:read"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `SELECT id, batch_code AS "batchCode", item_name AS "itemName",
             quantity, unit, location, stock_status AS "stockStatus"
      FROM inventory_batches
      ORDER BY created_at DESC`,
-  );
-  response.json(result.rows);
-});
+    );
+    response.json(result.rows);
+  },
+);
 
-app.get("/api/production", authorize("production:read"), async (_request, response) => {
-  const result = await pool.query(
-    `SELECT pb.id, pb.batch_code AS "batchCode", pb.status,
+app.get(
+  "/api/production",
+  authorize("production:read"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `SELECT pb.id, pb.batch_code AS "batchCode", pb.status,
             pb.started_at AS "startedAt", pb.completed_at AS "completedAt",
             pb.notes, ib.batch_code AS "inputBatchCode",
             pbi.quantity_used AS "inputQuantityKg",
@@ -572,96 +686,143 @@ app.get("/api/production", authorize("production:read"), async (_request, respon
      GROUP BY pb.id, ib.batch_code, pbi.quantity_used
      ORDER BY pb.created_at DESC
      LIMIT 100`,
-  );
-  response.json(result.rows);
-});
-
-app.post("/api/production", authorize("production:write"), async (request, response) => {
-  const input = productionInputSchema.parse(request.body);
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-    const rawBatch = await client.query(
-      `SELECT id, batch_code, item_name, quantity, unit, stock_status
-       FROM inventory_batches WHERE id = $1 FOR UPDATE`,
-      [input.inputBatchId],
     );
-    if (rawBatch.rowCount === 0) {
-      await client.query("ROLLBACK");
-      return response.status(404).json({ error: "The selected avocado batch was not found." });
-    }
+    response.json(result.rows);
+  },
+);
 
-    const batch = rawBatch.rows[0];
-    if (!/avocado fruit/i.test(batch.item_name) || batch.unit !== "kg") {
-      await client.query("ROLLBACK");
-      return response.status(400).json({ error: "Production input must be an avocado fruit batch measured in kg." });
-    }
-    if (batch.stock_status !== "available") {
-      await client.query("ROLLBACK");
-      return response.status(409).json({ error: "This batch is quarantined and cannot be used in production." });
-    }
-    if (Number(batch.quantity) < input.inputQuantityKg) {
-      await client.query("ROLLBACK");
-      return response.status(409).json({ error: `Only ${batch.quantity} kg is available in this batch.` });
-    }
+app.post(
+  "/api/production",
+  authorize("production:write"),
+  async (request, response) => {
+    const input = productionInputSchema.parse(request.body);
+    const client = await pool.connect();
 
-    const production = await client.query(
-      `INSERT INTO production_batches (status, started_at, completed_at, notes)
+    try {
+      await client.query("BEGIN");
+      const rawBatch = await client.query(
+        `SELECT id, batch_code, item_name, quantity, unit, stock_status
+       FROM inventory_batches WHERE id = $1 FOR UPDATE`,
+        [input.inputBatchId],
+      );
+      if (rawBatch.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return response
+          .status(404)
+          .json({ error: "The selected avocado batch was not found." });
+      }
+
+      const batch = rawBatch.rows[0];
+      if (!/avocado fruit/i.test(batch.item_name) || batch.unit !== "kg") {
+        await client.query("ROLLBACK");
+        return response
+          .status(400)
+          .json({
+            error:
+              "Production input must be an avocado fruit batch measured in kg.",
+          });
+      }
+      if (batch.stock_status !== "available") {
+        await client.query("ROLLBACK");
+        return response
+          .status(409)
+          .json({
+            error:
+              "This batch is quarantined and cannot be used in production.",
+          });
+      }
+      if (Number(batch.quantity) < input.inputQuantityKg) {
+        await client.query("ROLLBACK");
+        return response
+          .status(409)
+          .json({
+            error: `Only ${batch.quantity} kg is available in this batch.`,
+          });
+      }
+
+      const production = await client.query(
+        `INSERT INTO production_batches (status, started_at, completed_at, notes)
        VALUES ('completed', now(), now(), $1)
        RETURNING id, batch_code AS "batchCode", status,
                  started_at AS "startedAt", completed_at AS "completedAt"`,
-      [input.notes || null],
-    );
-    await client.query(
-      `UPDATE inventory_batches SET quantity = quantity - $1 WHERE id = $2`,
-      [input.inputQuantityKg, input.inputBatchId],
-    );
-    await client.query(
-      `INSERT INTO production_batch_inputs
+        [input.notes || null],
+      );
+      await client.query(
+        `UPDATE inventory_batches SET quantity = quantity - $1 WHERE id = $2`,
+        [input.inputQuantityKg, input.inputBatchId],
+      );
+      await client.query(
+        `INSERT INTO production_batch_inputs
          (production_batch_id, inventory_batch_id, quantity_used, unit)
        VALUES ($1, $2, $3, 'kg')`,
-      [production.rows[0].id, input.inputBatchId, input.inputQuantityKg],
-    );
+        [production.rows[0].id, input.inputBatchId, input.inputQuantityKg],
+      );
 
-    const outputs = [
-      { itemName: "Crude Avocado Oil", quantity: input.oilQuantityLitres, unit: "L", location: "Bulk Oil Tanks" },
-      ...(input.pomaceQuantityKg > 0
-        ? [{ itemName: "Avocado Pomace", quantity: input.pomaceQuantityKg, unit: "kg", location: "By-products" }]
-        : []),
-    ];
-    const createdOutputs = [];
-    for (const output of outputs) {
-      const outputBatch = await client.query(
-        `INSERT INTO inventory_batches (batch_code, item_name, quantity, unit, location)
+      const outputs = [
+        {
+          itemName: "Crude Avocado Oil",
+          quantity: input.oilQuantityLitres,
+          unit: "L",
+          location: "Bulk Oil Tanks",
+        },
+        ...(input.pomaceQuantityKg > 0
+          ? [
+              {
+                itemName: "Avocado Pomace",
+                quantity: input.pomaceQuantityKg,
+                unit: "kg",
+                location: "By-products",
+              },
+            ]
+          : []),
+      ];
+      const createdOutputs = [];
+      for (const output of outputs) {
+        const outputBatch = await client.query(
+          `INSERT INTO inventory_batches (batch_code, item_name, quantity, unit, location)
          VALUES ('OUT-' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS') || '-' || substr(gen_random_uuid()::text, 1, 8),
                  $1, $2, $3, $4)
          RETURNING id, batch_code AS "batchCode", item_name AS "itemName",
                    quantity, unit, location`,
-        [output.itemName, output.quantity, output.unit, output.location],
-      );
-      await client.query(
-        `INSERT INTO production_batch_outputs
+          [output.itemName, output.quantity, output.unit, output.location],
+        );
+        await client.query(
+          `INSERT INTO production_batch_outputs
            (production_batch_id, inventory_batch_id, quantity_produced, unit)
          VALUES ($1, $2, $3, $4)`,
-        [production.rows[0].id, outputBatch.rows[0].id, output.quantity, output.unit],
-      );
-      createdOutputs.push(outputBatch.rows[0]);
+          [
+            production.rows[0].id,
+            outputBatch.rows[0].id,
+            output.quantity,
+            output.unit,
+          ],
+        );
+        createdOutputs.push(outputBatch.rows[0]);
+      }
+
+      await client.query("COMMIT");
+      response
+        .status(201)
+        .json({
+          ...production.rows[0],
+          inputBatchCode: batch.batch_code,
+          outputs: createdOutputs,
+        });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
+  },
+);
 
-    await client.query("COMMIT");
-    response.status(201).json({ ...production.rows[0], inputBatchCode: batch.batch_code, outputs: createdOutputs });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-});
-
-app.get("/api/quality-inspections", authorize("quality:read"), async (_request, response) => {
-  const result = await pool.query(
-    `SELECT qi.id, qi.inspected_at AS "inspectedAt",
+app.get(
+  "/api/quality-inspections",
+  authorize("quality:read"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `SELECT qi.id, qi.inspected_at AS "inspectedAt",
             qi.inspector_name AS "inspectorName", qi.status,
             qi.measurements, qi.notes, ib.id AS "inventoryBatchId",
             ib.batch_code AS "batchCode", ib.item_name AS "itemName"
@@ -669,71 +830,84 @@ app.get("/api/quality-inspections", authorize("quality:read"), async (_request, 
      JOIN inventory_batches ib ON ib.id = qi.inventory_batch_id
      ORDER BY qi.inspected_at DESC
      LIMIT 100`,
-  );
-  response.json(result.rows);
-});
+    );
+    response.json(result.rows);
+  },
+);
 
-app.post("/api/quality-inspections", authorize("quality:write"), async (request, response) => {
-  const input = qualityInspectionInputSchema.parse(request.body);
-  const client = await pool.connect();
+app.post(
+  "/api/quality-inspections",
+  authorize("quality:write"),
+  async (request, response) => {
+    const input = qualityInspectionInputSchema.parse(request.body);
+    const client = await pool.connect();
 
-  try {
-    await client.query("BEGIN");
-    const result = await client.query(
-      `INSERT INTO quality_inspections
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(
+        `INSERT INTO quality_inspections
          (inventory_batch_id, inspector_name, status, measurements, notes)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING id, inspected_at AS "inspectedAt",
                  inspector_name AS "inspectorName", status, measurements, notes`,
-      [
-        input.inventoryBatchId,
-        input.inspectorName,
-        input.status,
-        JSON.stringify(input.measurements),
-        input.notes || null,
-      ],
-    );
-    if (input.status === "failed") {
-      await client.query(
-        "UPDATE inventory_batches SET stock_status = 'quarantined' WHERE id = $1",
-        [input.inventoryBatchId],
+        [
+          input.inventoryBatchId,
+          input.inspectorName,
+          input.status,
+          JSON.stringify(input.measurements),
+          input.notes || null,
+        ],
       );
-    } else if (input.status === "passed") {
-      await client.query(
-        "UPDATE inventory_batches SET stock_status = 'available' WHERE id = $1",
-        [input.inventoryBatchId],
-      );
+      if (input.status === "failed") {
+        await client.query(
+          "UPDATE inventory_batches SET stock_status = 'quarantined' WHERE id = $1",
+          [input.inventoryBatchId],
+        );
+      } else if (input.status === "passed") {
+        await client.query(
+          "UPDATE inventory_batches SET stock_status = 'available' WHERE id = $1",
+          [input.inventoryBatchId],
+        );
+      }
+      await client.query("COMMIT");
+      response.status(201).json(result.rows[0]);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
-    await client.query("COMMIT");
-    response.status(201).json(result.rows[0]);
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-});
+  },
+);
 
-app.get("/api/customers", authorize("customers:read"), async (_request, response) => {
-  const result = await pool.query(
-    `SELECT id, customer_name AS "customerName", phone, email,
+app.get(
+  "/api/customers",
+  authorize("customers:read"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `SELECT id, customer_name AS "customerName", phone, email,
             created_at AS "createdAt"
      FROM customers ORDER BY customer_name`,
-  );
-  response.json(result.rows);
-});
+    );
+    response.json(result.rows);
+  },
+);
 
-app.post("/api/customers", authorize("customers:write"), async (request, response) => {
-  const input = customerInputSchema.parse(request.body);
-  const result = await pool.query(
-    `INSERT INTO customers (customer_name, phone, email)
+app.post(
+  "/api/customers",
+  authorize("customers:write"),
+  async (request, response) => {
+    const input = customerInputSchema.parse(request.body);
+    const result = await pool.query(
+      `INSERT INTO customers (customer_name, phone, email)
      VALUES ($1, $2, $3)
      RETURNING id, customer_name AS "customerName", phone, email,
                created_at AS "createdAt"`,
-    [input.customerName, input.phone || null, input.email || null],
-  );
-  response.status(201).json(result.rows[0]);
-});
+      [input.customerName, input.phone || null, input.email || null],
+    );
+    response.status(201).json(result.rows[0]);
+  },
+);
 
 app.get("/api/orders", authorize("orders:read"), async (_request, response) => {
   const result = await pool.query(
@@ -756,18 +930,21 @@ app.get("/api/orders", authorize("orders:read"), async (_request, response) => {
   response.json(result.rows);
 });
 
-app.get("/api/reports", authorize("dashboard:read"), async (request, response) => {
-  const parsed = reportQuerySchema.safeParse(request.query);
-  if (!parsed.success) {
-    return response.status(400).json({
-      error: "The report date range is invalid.",
-      details: parsed.error.issues,
-    });
-  }
+app.get(
+  "/api/reports",
+  authorize("dashboard:read"),
+  async (request, response) => {
+    const parsed = reportQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return response.status(400).json({
+        error: "The report date range is invalid.",
+        details: parsed.error.issues,
+      });
+    }
 
-  const { from, to } = parsed.data;
-  const result = await pool.query(
-    `WITH report_days AS (
+    const { from, to } = parsed.data;
+    const result = await pool.query(
+      `WITH report_days AS (
        SELECT generate_series($1::date, $2::date, interval '1 day')::date AS day
      ),
      intake_daily AS (
@@ -907,77 +1084,85 @@ app.get("/api/reports", authorize("dashboard:read"), async (request, response) =
          )
        ) ORDER BY day), '[]'::json) AS daily
      FROM daily`,
-    [from, to],
-  );
+      [from, to],
+    );
 
-  const auth = (request as AuthenticatedRequest).auth!;
-  const canReadIntakes = auth.permissions.includes("intakes:read");
-  const canReadProduction = auth.permissions.includes("production:read");
-  const canReadQuality = auth.permissions.includes("quality:read");
-  const canReadOrders = auth.permissions.includes("orders:read");
-  const report = result.rows[0];
-  const visibleCategories = {
-    intakes: canReadIntakes,
-    production: canReadProduction,
-    quality: canReadQuality,
-    orders: canReadOrders,
-  };
-  response.json({
-    from,
-    to,
-    totals: Object.fromEntries(
-      Object.entries(visibleCategories).map(([category, visible]) => [
-        category,
-        visible ? report.totals[category] : null,
-      ]),
-    ),
-    daily: report.daily.map((day: Record<string, unknown>) => ({
-      date: day.date,
-      ...Object.fromEntries(
+    const auth = (request as AuthenticatedRequest).auth!;
+    const canReadIntakes = auth.permissions.includes("intakes:read");
+    const canReadProduction = auth.permissions.includes("production:read");
+    const canReadQuality = auth.permissions.includes("quality:read");
+    const canReadOrders = auth.permissions.includes("orders:read");
+    const report = result.rows[0];
+    const visibleCategories = {
+      intakes: canReadIntakes,
+      production: canReadProduction,
+      quality: canReadQuality,
+      orders: canReadOrders,
+    };
+    response.json({
+      from,
+      to,
+      totals: Object.fromEntries(
         Object.entries(visibleCategories).map(([category, visible]) => [
           category,
-          visible ? day[category] : null,
+          visible ? report.totals[category] : null,
         ]),
       ),
-    })),
-  });
-});
+      daily: report.daily.map((day: Record<string, unknown>) => ({
+        date: day.date,
+        ...Object.fromEntries(
+          Object.entries(visibleCategories).map(([category, visible]) => [
+            category,
+            visible ? day[category] : null,
+          ]),
+        ),
+      })),
+    });
+  },
+);
 
-app.post("/api/orders", authorize("orders:write"), async (request, response) => {
-  const input = orderInputSchema.parse(request.body);
-  const client = await pool.connect();
+app.post(
+  "/api/orders",
+  authorize("orders:write"),
+  async (request, response) => {
+    const input = orderInputSchema.parse(request.body);
+    const client = await pool.connect();
 
-  try {
-    await client.query("BEGIN");
-    const order = await client.query(
-      `INSERT INTO sales_orders (order_code, customer_id, notes)
+    try {
+      await client.query("BEGIN");
+      const order = await client.query(
+        `INSERT INTO sales_orders (order_code, customer_id, notes)
        VALUES ('ORD-' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSMS') || '-' || substr(gen_random_uuid()::text, 1, 8),
                $1, $2)
        RETURNING id, order_code AS "orderCode", status,
                  order_date AS "orderDate"`,
-      [input.customerId, input.notes || null],
-    );
-    await client.query(
-      `INSERT INTO sales_order_items (sales_order_id, item_name, quantity, unit_price)
+        [input.customerId, input.notes || null],
+      );
+      await client.query(
+        `INSERT INTO sales_order_items (sales_order_id, item_name, quantity, unit_price)
        VALUES ($1, $2, $3, $4)`,
-      [order.rows[0].id, input.itemName, input.quantity, input.unitPrice],
-    );
-    await client.query("COMMIT");
-    response.status(201).json({
-      ...order.rows[0],
-      totalAmount: input.quantity * input.unitPrice,
-    });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-});
+        [order.rows[0].id, input.itemName, input.quantity, input.unitPrice],
+      );
+      await client.query("COMMIT");
+      response.status(201).json({
+        ...order.rows[0],
+        totalAmount: input.quantity * input.unitPrice,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+);
 
-app.get("/api/dashboard", authorize("dashboard:read"), async (_request, response) => {
-  const result = await pool.query(
-    `WITH trend_days AS (
+app.get(
+  "/api/dashboard",
+  authorize("dashboard:read"),
+  async (_request, response) => {
+    const result = await pool.query(
+      `WITH trend_days AS (
        SELECT generate_series(
          current_date - interval '6 days',
          current_date,
@@ -1083,30 +1268,65 @@ app.get("/api/dashboard", authorize("dashboard:read"), async (_request, response
           'occurredAt', recent.occurred_at
         ) ORDER BY recent.occurred_at DESC), '[]'::json)
         FROM (SELECT * FROM activity ORDER BY occurred_at DESC LIMIT 8) recent) AS "recentActivity"`,
-  );
-  response.json(result.rows[0]);
-});
+    );
+    response.json(result.rows[0]);
+  },
+);
 
-app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
-  if (error instanceof z.ZodError) {
-    response.status(400).json({ error: "Invalid request", details: error.issues });
-    return;
-  }
-  if (typeof error === "object" && error !== null && "code" in error && error.code === "23503") {
-    response.status(400).json({ error: "A selected related record does not exist." });
-    return;
-  }
-  if (typeof error === "object" && error !== null && "code" in error && error.code === "23514") {
-    response.status(400).json({ error: "The submitted values do not satisfy a database constraint." });
-    return;
-  }
-  if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
-    response.status(409).json({ error: "A record with the same unique value already exists." });
-    return;
-  }
-  console.error("API request failed:", error);
-  response.status(500).json({ error: "An unexpected server error occurred." });
-});
+app.use(
+  (
+    error: unknown,
+    _request: express.Request,
+    response: express.Response,
+    _next: express.NextFunction,
+  ) => {
+    if (error instanceof z.ZodError) {
+      response
+        .status(400)
+        .json({ error: "Invalid request", details: error.issues });
+      return;
+    }
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "23503"
+    ) {
+      response
+        .status(400)
+        .json({ error: "A selected related record does not exist." });
+      return;
+    }
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "23514"
+    ) {
+      response
+        .status(400)
+        .json({
+          error: "The submitted values do not satisfy a database constraint.",
+        });
+      return;
+    }
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "23505"
+    ) {
+      response
+        .status(409)
+        .json({ error: "A record with the same unique value already exists." });
+      return;
+    }
+    console.error("API request failed:", error);
+    response
+      .status(500)
+      .json({ error: "An unexpected server error occurred." });
+  },
+);
 
 const server = app.listen(config.API_PORT, () => {
   console.info(`Avocado factory API listening on port ${config.API_PORT}.`);
