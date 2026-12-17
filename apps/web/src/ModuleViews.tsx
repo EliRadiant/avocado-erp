@@ -7,6 +7,7 @@ import {
   type QualityInspection,
   type SalesOrder,
 } from "./api";
+import { useI18n } from "./i18n";
 
 type Props = {
   batches: InventoryBatch[];
@@ -14,12 +15,13 @@ type Props = {
 };
 
 function PageHeader(props: { eyebrow: string; title: string; subtitle: string }) {
+  const { t } = useI18n();
   return (
     <div className="page-heading">
       <div>
-        <p className="eyebrow">{props.eyebrow}</p>
-        <h1>{props.title}</h1>
-        <p className="subtitle">{props.subtitle}</p>
+        <p className="eyebrow">{t(props.eyebrow)}</p>
+        <h1>{t(props.title)}</h1>
+        <p className="subtitle">{t(props.subtitle)}</p>
       </div>
     </div>
   );
@@ -35,6 +37,7 @@ function BatchSelect(props: {
   fruitOnly?: boolean;
   includeQuarantined?: boolean;
 }) {
+  const { t, locale } = useI18n();
   const choices = props.batches.filter((batch) =>
     (props.includeQuarantined || batch.stockStatus === "available") &&
     Number(batch.quantity) > 0 &&
@@ -43,12 +46,12 @@ function BatchSelect(props: {
 
   return (
     <label className="field-label">
-      {props.fruitOnly ? "Avocado fruit lot" : "Inventory lot"}
+      {t(props.fruitOnly ? "Avocado fruit lot" : "Inventory lot")}
       <select name={props.name} required defaultValue="">
-        <option value="" disabled>{choices.length ? "Select a batch" : "No available batches"}</option>
+        <option value="" disabled>{t(choices.length ? "Select a batch" : "No available batches")}</option>
         {choices.map((batch) => (
           <option value={batch.id} key={batch.id}>
-            {batch.batchCode} · {batch.itemName} · {Number(batch.quantity).toLocaleString()} {batch.unit}
+            {batch.batchCode} · {batch.itemName} · {Number(batch.quantity).toLocaleString(locale)} {batch.unit}
           </option>
         ))}
       </select>
@@ -66,15 +69,16 @@ function InputField(props: {
   required?: boolean;
   defaultValue?: string;
 }) {
+  const { t } = useI18n();
   return (
     <label className="field-label">
-      {props.label}
+      {t(props.label)}
       <input
         name={props.name}
         type={props.type ?? "text"}
         min={props.min}
         step={props.step}
-        placeholder={props.placeholder}
+        placeholder={props.placeholder ? t(props.placeholder) : undefined}
         required={props.required}
         defaultValue={props.defaultValue}
       />
@@ -83,6 +87,7 @@ function InputField(props: {
 }
 
 export function ProductionView(props: Props & { runs: ProductionRun[]; canWrite: boolean }) {
+  const { t, locale } = useI18n();
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -101,7 +106,7 @@ export function ProductionView(props: Props & { runs: ProductionRun[]; canWrite:
       formElement.reset();
       await props.onSaved();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not register production.");
+      setError(submitError instanceof Error ? submitError.message : t("Could not register production."));
     }
   }
 
@@ -110,22 +115,22 @@ export function ProductionView(props: Props & { runs: ProductionRun[]; canWrite:
       <PageHeader eyebrow="MANUFACTURING" title="Production" subtitle="Record avocado processing runs and the batches they produce." />
       <div className={`grid gap-5 ${props.canWrite ? "xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)]" : ""}`}>
         <section className="content-card">
-          <div className="section-heading"><div><h2>Production register</h2><p>{props.runs.length} completed runs recorded</p></div></div>
+          <div className="section-heading"><div><h2>{t("Production register")}</h2><p>{t("{count} completed runs recorded", { count: props.runs.length })}</p></div></div>
           <div className="overflow-x-auto">
-            <table><thead><tr><th>Run</th><th>Avocado input</th><th>Oil and by-products</th><th>Completed</th></tr></thead>
+            <table><thead><tr><th>{t("Run")}</th><th>{t("Avocado input")}</th><th>{t("Oil and by-products")}</th><th>{t("Completed")}</th></tr></thead>
               <tbody>{props.runs.length === 0 ? <EmptyRow columns={4} label="No production runs registered yet." /> : props.runs.map((run) => (
                 <tr key={run.id}>
-                  <td><span className="code-tag">{run.batchCode}</span><span className="block pt-1 capitalize">{run.status.replace("_", " ")}</span></td>
-                  <td><span className="block font-medium text-slate-800">{run.inputBatchCode}</span>{Number(run.inputQuantityKg).toLocaleString()} kg</td>
-                  <td>{run.outputs.map((output) => <span className="block" key={output.batchCode}>{output.itemName}: {Number(output.quantity).toLocaleString()} {output.unit} <span className="code-tag">{output.batchCode}</span></span>)}</td>
-                  <td>{new Date(run.completedAt).toLocaleDateString()}</td>
+                  <td><span className="code-tag">{run.batchCode}</span><span className="block pt-1 capitalize">{t(run.status.replace("_", " "))}</span></td>
+                  <td><span className="block font-medium text-slate-800">{run.inputBatchCode}</span>{Number(run.inputQuantityKg).toLocaleString(locale)} kg</td>
+                  <td>{run.outputs.map((output) => <span className="block" key={output.batchCode}>{output.itemName}: {Number(output.quantity).toLocaleString(locale)} {output.unit} <span className="code-tag">{output.batchCode}</span></span>)}</td>
+                  <td>{new Date(run.completedAt).toLocaleDateString(locale)}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
         </section>
         {props.canWrite && <section className="content-card h-fit">
-          <div className="section-heading"><div><h2>Register production run</h2><p>Consumed fruit is deducted; oil lots are added to inventory.</p></div></div>
+          <div className="section-heading"><div><h2>{t("Register production run")}</h2><p>{t("Consumed fruit is deducted; oil lots are added to inventory.")}</p></div></div>
           <form onSubmit={submit} className="space-y-4">
             <BatchSelect batches={props.batches} name="inputBatchId" fruitOnly />
             <div className="grid grid-cols-2 gap-3">
@@ -133,10 +138,10 @@ export function ProductionView(props: Props & { runs: ProductionRun[]; canWrite:
               <InputField name="oilQuantityLitres" label="Oil produced (L)" type="number" min="0.001" step="0.001" required />
             </div>
             <InputField name="pomaceQuantityKg" label="Pomace produced (kg)" type="number" min="0" step="0.001" defaultValue="0" />
-            <label className="field-label">Notes<textarea name="notes" rows={2} placeholder="Optional run notes" /></label>
+            <label className="field-label">{t("Notes")}<textarea name="notes" rows={2} placeholder={t("Optional run notes")} /></label>
             <FormError message={error} />
-            <p className="form-hint">This register currently supports one fruit lot and records the run as completed when saved.</p>
-            <button className="primary-button w-full">Save production run</button>
+            <p className="form-hint">{t("This register currently supports one fruit lot and records the run as completed when saved.")}</p>
+            <button className="primary-button w-full">{t("Save production run")}</button>
           </form>
         </section>}
       </div>
@@ -145,6 +150,7 @@ export function ProductionView(props: Props & { runs: ProductionRun[]; canWrite:
 }
 
 export function QualityView(props: Props & { inspections: QualityInspection[]; canWrite: boolean }) {
+  const { t, locale } = useI18n();
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -173,7 +179,7 @@ export function QualityView(props: Props & { inspections: QualityInspection[]; c
       formElement.reset();
       await props.onSaved();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not save inspection.");
+      setError(submitError instanceof Error ? submitError.message : t("Could not save inspection."));
     }
   }
 
@@ -182,36 +188,36 @@ export function QualityView(props: Props & { inspections: QualityInspection[]; c
       <PageHeader eyebrow="QUALITY CONTROL" title="Quality inspections" subtitle="Record lab checks against avocado and oil inventory batches." />
       <div className={`grid gap-5 ${props.canWrite ? "xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)]" : ""}`}>
         <section className="content-card">
-          <div className="section-heading"><div><h2>Inspection register</h2><p>{props.inspections.length} inspections recorded</p></div></div>
+          <div className="section-heading"><div><h2>{t("Inspection register")}</h2><p>{t("{count} inspections recorded", { count: props.inspections.length })}</p></div></div>
           <div className="overflow-x-auto">
-            <table><thead><tr><th>Date</th><th>Batch</th><th>Inspector</th><th>Result</th><th>Measurements</th></tr></thead>
+            <table><thead><tr><th>{t("Date")}</th><th>{t("Batch")}</th><th>{t("Inspector")}</th><th>{t("Result")}</th><th>{t("Measurements")}</th></tr></thead>
               <tbody>{props.inspections.length === 0 ? <EmptyRow columns={5} label="No quality inspections recorded yet." /> : props.inspections.map((inspection) => (
                 <tr key={inspection.id}>
-                  <td>{new Date(inspection.inspectedAt).toLocaleDateString()}</td>
+                  <td>{new Date(inspection.inspectedAt).toLocaleDateString(locale)}</td>
                   <td><span className="block font-medium text-slate-800">{inspection.batchCode}</span>{inspection.itemName}</td>
                   <td>{inspection.inspectorName}</td>
                   <td><StatusTag status={inspection.status} /></td>
-                  <td>{Object.entries(inspection.measurements).map(([name, value]) => `${measurementLabel(name)} ${value}`).join(" · ") || "—"}</td>
+                  <td>{Object.entries(inspection.measurements).map(([name, value]) => `${t(measurementLabel(name))} ${value}`).join(" · ") || "—"}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
         </section>
         {props.canWrite && <section className="content-card h-fit">
-          <div className="section-heading"><div><h2>Record inspection</h2><p>A failed result quarantines its inventory batch.</p></div></div>
+          <div className="section-heading"><div><h2>{t("Record inspection")}</h2><p>{t("A failed result quarantines its inventory batch.")}</p></div></div>
           <form onSubmit={submit} className="space-y-4">
             <BatchSelect batches={props.batches} name="inventoryBatchId" includeQuarantined />
             <InputField name="inspectorName" label="Inspector" required placeholder="Inspector name" />
-            <label className="field-label">Result<select name="status" defaultValue="passed"><option value="passed">Passed</option><option value="failed">Failed — quarantine batch</option><option value="pending">Pending</option></select></label>
+            <label className="field-label">{t("Result")}<select name="status" defaultValue="passed"><option value="passed">{t("Passed")}</option><option value="failed">{t("Failed — quarantine batch")}</option><option value="pending">{t("Pending")}</option></select></label>
             <div className="grid grid-cols-2 gap-3">
               <InputField name="dryMatterPercent" label="Dry matter (%)" type="number" min="0" step="0.01" />
               <InputField name="acidityPercent" label="Acidity / FFA (%)" type="number" min="0" step="0.01" />
               <InputField name="peroxideValue" label="Peroxide value" type="number" min="0" step="0.01" />
               <InputField name="moisturePercent" label="Moisture (%)" type="number" min="0" step="0.01" />
             </div>
-            <label className="field-label">Notes<textarea name="notes" rows={2} placeholder="Optional lab observations" /></label>
+            <label className="field-label">{t("Notes")}<textarea name="notes" rows={2} placeholder={t("Optional lab observations")} /></label>
             <FormError message={error} />
-            <button className="primary-button w-full">Save inspection</button>
+            <button className="primary-button w-full">{t("Save inspection")}</button>
           </form>
         </section>}
       </div>
@@ -220,6 +226,7 @@ export function QualityView(props: Props & { inspections: QualityInspection[]; c
 }
 
 export function OrdersView(props: { customers: Customer[]; orders: SalesOrder[]; onSaved: () => Promise<void>; canWrite: boolean }) {
+  const { t, locale } = useI18n();
   const [customerError, setCustomerError] = useState("");
   const [orderError, setOrderError] = useState("");
 
@@ -237,7 +244,7 @@ export function OrdersView(props: { customers: Customer[]; orders: SalesOrder[];
       formElement.reset();
       await props.onSaved();
     } catch (submitError) {
-      setCustomerError(submitError instanceof Error ? submitError.message : "Could not register customer.");
+      setCustomerError(submitError instanceof Error ? submitError.message : t("Could not register customer."));
     }
   }
 
@@ -257,7 +264,7 @@ export function OrdersView(props: { customers: Customer[]; orders: SalesOrder[];
       formElement.reset();
       await props.onSaved();
     } catch (submitError) {
-      setOrderError(submitError instanceof Error ? submitError.message : "Could not register order.");
+      setOrderError(submitError instanceof Error ? submitError.message : t("Could not register order."));
     }
   }
 
@@ -266,16 +273,16 @@ export function OrdersView(props: { customers: Customer[]; orders: SalesOrder[];
       <PageHeader eyebrow="CUSTOMER SALES" title="Orders" subtitle="Register customers and the product orders they place with the factory." />
       <div className={`grid gap-5 ${props.canWrite ? "xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.9fr)]" : ""}`}>
         <section className="content-card">
-          <div className="section-heading"><div><h2>Order register</h2><p>{props.orders.length} orders registered</p></div></div>
+          <div className="section-heading"><div><h2>{t("Order register")}</h2><p>{t("{count} orders registered", { count: props.orders.length })}</p></div></div>
           <div className="overflow-x-auto">
-            <table><thead><tr><th>Order</th><th>Customer</th><th>Product</th><th>Quantity</th><th>Total (RWF)</th><th>Status</th></tr></thead>
+            <table><thead><tr><th>{t("Order")}</th><th>{t("Customer")}</th><th>{t("Product")}</th><th>{t("Quantity")}</th><th>{t("Total (RWF)")}</th><th>{t("Status")}</th></tr></thead>
               <tbody>{props.orders.length === 0 ? <EmptyRow columns={6} label="No customer orders registered yet." /> : props.orders.map((order) => (
                 <tr key={order.id}>
-                  <td><span className="code-tag">{order.orderCode}</span><span className="block pt-1">{new Date(order.orderDate).toLocaleDateString()}</span></td>
+                  <td><span className="code-tag">{order.orderCode}</span><span className="block pt-1">{new Date(order.orderDate).toLocaleDateString(locale)}</span></td>
                   <td className="font-medium text-slate-800">{order.customerName}</td>
                   <td>{order.items.map((item) => item.itemName).join(", ")}</td>
-                  <td>{order.items.map((item) => `${Number(item.quantity).toLocaleString()}`).join(", ")}</td>
-                  <td>{Number(order.totalAmount).toLocaleString()}</td>
+                  <td>{order.items.map((item) => `${Number(item.quantity).toLocaleString(locale)}`).join(", ")}</td>
+                  <td>{Number(order.totalAmount).toLocaleString(locale)}</td>
                   <td><StatusTag status={order.status} /></td>
                 </tr>
               ))}</tbody>
@@ -284,28 +291,28 @@ export function OrdersView(props: { customers: Customer[]; orders: SalesOrder[];
         </section>
         {props.canWrite && <div className="space-y-5">
           <section className="content-card">
-            <div className="section-heading"><div><h2>Register customer</h2><p>{props.customers.length} customers on file</p></div></div>
+            <div className="section-heading"><div><h2>{t("Register customer")}</h2><p>{t("{count} customers on file", { count: props.customers.length })}</p></div></div>
             <form onSubmit={addCustomer} className="space-y-3">
               <InputField name="customerName" label="Customer / business name" required placeholder="Customer name" />
               <InputField name="phone" label="Phone" placeholder="+250 7xx xxx xxx" />
               <InputField name="email" label="Email" type="email" placeholder="name@example.com" />
               <FormError message={customerError} />
-              <button className="secondary-button w-full">Add customer</button>
+              <button className="secondary-button w-full">{t("Add customer")}</button>
             </form>
           </section>
           <section className="content-card">
-            <div className="section-heading"><div><h2>Register customer order</h2><p>Creates a draft order record; this does not reserve stock.</p></div></div>
-            {props.customers.length === 0 ? <p className="empty-note">Register a customer before adding an order.</p> : (
+            <div className="section-heading"><div><h2>{t("Register customer order")}</h2><p>{t("Creates a draft order record; this does not reserve stock.")}</p></div></div>
+            {props.customers.length === 0 ? <p className="empty-note">{t("Register a customer before adding an order.")}</p> : (
               <form onSubmit={addOrder} className="space-y-3">
-                <label className="field-label">Customer<select name="customerId" required defaultValue=""><option value="" disabled>Select customer</option>{props.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.customerName}</option>)}</select></label>
+                <label className="field-label">{t("Customer")}<select name="customerId" required defaultValue=""><option value="" disabled>{t("Select customer")}</option>{props.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.customerName}</option>)}</select></label>
                 <InputField name="itemName" label="Product / item" required placeholder="e.g. Avocado oil 500 ml" />
                 <div className="grid grid-cols-2 gap-3">
                   <InputField name="quantity" label="Quantity" type="number" min="0.001" step="0.001" required />
                   <InputField name="unitPrice" label="Unit price (RWF)" type="number" min="0" step="0.01" required />
                 </div>
-                <label className="field-label">Notes<textarea name="notes" rows={2} placeholder="Optional order notes" /></label>
+                <label className="field-label">{t("Notes")}<textarea name="notes" rows={2} placeholder={t("Optional order notes")} /></label>
                 <FormError message={orderError} />
-                <button className="primary-button w-full">Save order</button>
+                <button className="primary-button w-full">{t("Save order")}</button>
               </form>
             )}
           </section>
@@ -316,7 +323,8 @@ export function OrdersView(props: { customers: Customer[]; orders: SalesOrder[];
 }
 
 function StatusTag({ status }: { status: string }) {
-  return <span className={`status-tag ${status}`}>{status.replace("_", " ")}</span>;
+  const { t } = useI18n();
+  return <span className={`status-tag ${status}`}>{t(status.replace("_", " "))}</span>;
 }
 
 function measurementLabel(name: string) {
@@ -329,5 +337,6 @@ function measurementLabel(name: string) {
 }
 
 function EmptyRow(props: { columns: number; label: string }) {
-  return <tr><td className="empty-cell" colSpan={props.columns}>{props.label}</td></tr>;
+  const { t } = useI18n();
+  return <tr><td className="empty-cell" colSpan={props.columns}>{t(props.label)}</td></tr>;
 }

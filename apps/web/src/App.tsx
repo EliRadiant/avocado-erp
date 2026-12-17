@@ -406,7 +406,7 @@ function App() {
           {error && (
             <div className="alert" role="alert">
               <span>{error}</span>
-              <button onClick={() => void refresh()} className="font-semibold underline">Retry</button>
+              <button onClick={() => void refresh()} className="font-semibold underline">{t("Retry")}</button>
             </div>
           )}
           {loading ? (
@@ -512,7 +512,7 @@ function FarmersView(props: { farmers: Farmer[]; onSubmit: (event: FormEvent<HTM
             <Field label="Full name" name="fullName" required placeholder="e.g. Aline Mukamana" />
             <Field label="Phone number" name="phone" placeholder="+250 7xx xxx xxx" />
             <Field label="Village / cooperative" name="village" placeholder="Where they supply from" />
-            <button className="primary-button w-full">Save farmer</button>
+            <button className="primary-button w-full">{t("Save farmer")}</button>
           </form>
         </section>}
       </div>
@@ -564,7 +564,7 @@ function IntakeTable({ intakes }: { intakes: Intake[] }) {
         <tr key={intake.id}>
           <td><span className="block font-medium text-slate-800">{intake.intakeCode}</span><span className="text-xs text-slate-400">{new Date(intake.receivedAt).toLocaleDateString(locale)}</span></td>
           <td>{intake.farmerName}</td><td>{intake.variety}</td>
-          <td className="font-medium text-slate-800">{Number(intake.acceptedWeightKg).toLocaleString()} kg</td>
+          <td className="font-medium text-slate-800">{Number(intake.acceptedWeightKg).toLocaleString(locale)} kg</td>
           <td>{intake.batchCode ? <span className="code-tag">{intake.batchCode}</span> : "—"}</td>
         </tr>
       ))}</tbody></table></div>
