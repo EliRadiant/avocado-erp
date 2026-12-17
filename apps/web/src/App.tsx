@@ -19,6 +19,7 @@ import {
 import DashboardView from "./DashboardView";
 import { ChangePasswordView, ForgotPasswordView, LoginView, UserManagementView } from "./AuthViews";
 import { Icon, type IconName } from "./Icon";
+import { LanguageMenu, useI18n } from "./i18n";
 import { OrdersView, ProductionView, QualityView } from "./ModuleViews";
 import ReportsView from "./ReportsView";
 
@@ -54,6 +55,7 @@ const emptySummary: DashboardSummary = {
 };
 
 function App() {
+  const { t } = useI18n();
   const [view, setView] = useState<View>("overview");
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -89,7 +91,7 @@ function App() {
         setSession(null);
       } else {
         setSession(null);
-        setAuthError(sessionError instanceof Error ? sessionError.message : "Could not verify the current session.");
+        setAuthError(sessionError instanceof Error ? sessionError.message : t("Could not verify the current session."));
       }
     }).finally(() => setAuthLoading(false));
   }, []);
@@ -119,6 +121,9 @@ function App() {
 
   const hasPermission = useCallback((permission: Permission) =>
     session?.permissions.includes(permission) ?? false, [session]);
+
+  const translationRef = useRef(t);
+  translationRef.current = t;
 
   const refresh = useCallback(async () => {
     if (!session) return;
@@ -173,7 +178,7 @@ function App() {
         setAuthError(requestError.message);
         return;
       }
-      setError(requestError instanceof Error ? requestError.message : "Could not load factory data.");
+      setError(requestError instanceof Error ? requestError.message : translationRef.current("Could not load factory data."));
     } finally {
       setLoading(false);
     }
@@ -205,7 +210,7 @@ function App() {
       setProfileMenuOpen(false);
       setLastUpdated(null);
     } catch (logoutError) {
-      setError(logoutError instanceof Error ? logoutError.message : "Could not sign out.");
+      setError(logoutError instanceof Error ? logoutError.message : t("Could not sign out."));
     }
   }
 
@@ -227,7 +232,7 @@ function App() {
       formElement.reset();
       await refresh();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Could not save farmer.");
+      setError(requestError instanceof Error ? requestError.message : t("Could not save farmer."));
     }
   }
 
@@ -249,11 +254,11 @@ function App() {
       formElement.reset();
       await refresh();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Could not save intake.");
+      setError(requestError instanceof Error ? requestError.message : t("Could not save intake."));
     }
   }
 
-  if (authLoading) return <div className="loading-panel min-h-screen">Checking your session…</div>;
+  if (authLoading) return <div className="loading-panel min-h-screen">{t("Checking your session…")}</div>;
   if (!session) {
     return showForgotPassword
       ? <ForgotPasswordView onBack={() => setShowForgotPassword(false)} />
@@ -276,40 +281,40 @@ function App() {
           <div className="brand-mark logo-mark"><img src="/afrizola-avocado-logo.png" alt="Afrizola avocado logo" /></div>
           <div>
             <p className="brand-title">Afrizola</p>
-            <p className="brand-caption">Workspace Management</p>
+            <p className="brand-caption">{t("Workspace Management")}</p>
           </div>
           <button
             className="sidebar-toggle"
             type="button"
             onClick={() => setSidebarExpanded((expanded) => !expanded)}
-            aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+            aria-label={t(sidebarExpanded ? "Collapse sidebar" : "Expand sidebar")}
             aria-expanded={sidebarExpanded}
             aria-controls="factory-sidebar"
-            title={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+            title={t(sidebarExpanded ? "Collapse sidebar" : "Expand sidebar")}
           >
             <Icon name="chevron" size={16} className={sidebarExpanded ? "sidebar-toggle-expanded" : ""} />
           </button>
         </div>
         <div className="sidebar-section">
-          <p className="nav-label">FACTORY</p>
+          <p className="nav-label">{t("Factory")}</p>
           <nav className="sidebar-nav">
-            {hasPermission("dashboard:read") && <NavButton active={view === "overview"} onClick={() => setView("overview")} label="Overview" icon="overview" />}
-            {hasPermission("farmers:read") && <NavButton active={view === "farmers"} onClick={() => setView("farmers")} label="Farmers" icon="farmers" />}
-            {hasPermission("intakes:read") && <NavButton active={view === "avocadoIntakes"} onClick={() => setView("avocadoIntakes")} label="Avocado intake" icon="intake" />}
-            {hasPermission("production:read") && <NavButton active={view === "production"} onClick={() => setView("production")} label="Production" icon="production" />}
-            {hasPermission("quality:read") && <NavButton active={view === "quality"} onClick={() => setView("quality")} label="Quality control" icon="quality" />}
-            {hasPermission("dashboard:read") && <NavButton active={view === "reports"} onClick={() => setView("reports")} label="Reports" icon="report" />}
+            {hasPermission("dashboard:read") && <NavButton active={view === "overview"} onClick={() => setView("overview")} label={t("Overview")} icon="overview" />}
+            {hasPermission("farmers:read") && <NavButton active={view === "farmers"} onClick={() => setView("farmers")} label={t("Farmers")} icon="farmers" />}
+            {hasPermission("intakes:read") && <NavButton active={view === "avocadoIntakes"} onClick={() => setView("avocadoIntakes")} label={t("Avocado intake")} icon="intake" />}
+            {hasPermission("production:read") && <NavButton active={view === "production"} onClick={() => setView("production")} label={t("Production")} icon="production" />}
+            {hasPermission("quality:read") && <NavButton active={view === "quality"} onClick={() => setView("quality")} label={t("Quality control")} icon="quality" />}
+            {hasPermission("dashboard:read") && <NavButton active={view === "reports"} onClick={() => setView("reports")} label={t("Reports")} icon="report" />}
           </nav>
-          <p className="nav-label nav-label-spaced">COMMERCE</p>
+          <p className="nav-label nav-label-spaced">{t("Commerce")}</p>
           <nav className="sidebar-nav">
-            {hasPermission("orders:read") && <NavButton active={view === "orders"} onClick={() => setView("orders")} label="Customer orders" icon="orders" />}
-            <div className="nav-button nav-button-disabled" title="Farmer payments - coming soon"><Icon name="payments" size={19} /><span>Farmer payments</span><span className="nav-soon">Soon</span></div>
-            <div className="nav-button nav-button-disabled" title="Accounting - coming soon"><Icon name="accounting" size={19} /><span>Accounting</span><span className="nav-soon">Soon</span></div>
+            {hasPermission("orders:read") && <NavButton active={view === "orders"} onClick={() => setView("orders")} label={t("Customer orders")} icon="orders" />}
+            <div className="nav-button nav-button-disabled" title={`${t("Farmer payments")} - ${t("coming soon")}`}><Icon name="payments" size={19} /><span>{t("Farmer payments")}</span><span className="nav-soon">{t("Soon")}</span></div>
+            <div className="nav-button nav-button-disabled" title={`${t("Accounting")} - ${t("coming soon")}`}><Icon name="accounting" size={19} /><span>{t("Accounting")}</span><span className="nav-soon">{t("Soon")}</span></div>
           </nav>
         </div>
         <div className="sidebar-footer">
           <span className={`status-dot ${lastUpdated && !error ? "" : "status-offline"}`} />
-          <span><b>{lastUpdated && !error ? "PostgreSQL connected" : "Database unavailable"}</b><small>Live factory database</small></span>
+          <span><b>{t(lastUpdated && !error ? "PostgreSQL connected" : "Database unavailable")}</b><small>{t("Live factory database")}</small></span>
         </div>
       </aside>
 
@@ -321,74 +326,75 @@ function App() {
                 className="mobile-menu-toggle"
                 type="button"
                 onClick={() => setMobileMenuOpen((open) => !open)}
-                aria-label={mobileMenuOpen ? "Close page menu" : "Open page menu"}
+                aria-label={t(mobileMenuOpen ? "Close page menu" : "Open page menu")}
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-page-menu"
-                title={mobileMenuOpen ? "Close page menu" : "Open page menu"}
+                title={t(mobileMenuOpen ? "Close page menu" : "Open page menu")}
               >
                 <Icon name="menu" size={20} />
               </button>
               {mobileMenuOpen && (
-                <nav className="mobile-nav-panel" id="mobile-page-menu" aria-label="Workspace pages">
+                <nav className="mobile-nav-panel" id="mobile-page-menu" aria-label={t("Workspace pages")}>
                   {(hasPermission("dashboard:read") || hasPermission("farmers:read") || hasPermission("intakes:read") || hasPermission("production:read") || hasPermission("quality:read")) && (
                     <div className="mobile-nav-group">
-                      <p className="mobile-nav-group-title">Factory</p>
-                      {hasPermission("dashboard:read") && <MobileNavButton active={view === "overview"} onClick={() => navigateMobile("overview")} label="Overview" icon="overview" />}
-                      {hasPermission("farmers:read") && <MobileNavButton active={view === "farmers"} onClick={() => navigateMobile("farmers")} label="Farmers" icon="farmers" />}
-                      {hasPermission("intakes:read") && <MobileNavButton active={view === "avocadoIntakes"} onClick={() => navigateMobile("avocadoIntakes")} label="Avocado intake" icon="intake" />}
-                      {hasPermission("production:read") && <MobileNavButton active={view === "production"} onClick={() => navigateMobile("production")} label="Production" icon="production" />}
-                      {hasPermission("quality:read") && <MobileNavButton active={view === "quality"} onClick={() => navigateMobile("quality")} label="Quality control" icon="quality" />}
-                      {hasPermission("dashboard:read") && <MobileNavButton active={view === "reports"} onClick={() => navigateMobile("reports")} label="Reports" icon="report" />}
+                      <p className="mobile-nav-group-title">{t("Factory")}</p>
+                      {hasPermission("dashboard:read") && <MobileNavButton active={view === "overview"} onClick={() => navigateMobile("overview")} label={t("Overview")} icon="overview" />}
+                      {hasPermission("farmers:read") && <MobileNavButton active={view === "farmers"} onClick={() => navigateMobile("farmers")} label={t("Farmers")} icon="farmers" />}
+                      {hasPermission("intakes:read") && <MobileNavButton active={view === "avocadoIntakes"} onClick={() => navigateMobile("avocadoIntakes")} label={t("Avocado intake")} icon="intake" />}
+                      {hasPermission("production:read") && <MobileNavButton active={view === "production"} onClick={() => navigateMobile("production")} label={t("Production")} icon="production" />}
+                      {hasPermission("quality:read") && <MobileNavButton active={view === "quality"} onClick={() => navigateMobile("quality")} label={t("Quality control")} icon="quality" />}
+                      {hasPermission("dashboard:read") && <MobileNavButton active={view === "reports"} onClick={() => navigateMobile("reports")} label={t("Reports")} icon="report" />}
                     </div>
                   )}
                   {hasPermission("orders:read") && (
                     <div className="mobile-nav-group">
-                      <p className="mobile-nav-group-title">Commerce</p>
-                      <MobileNavButton active={view === "orders"} onClick={() => navigateMobile("orders")} label="Customer orders" icon="orders" />
+                      <p className="mobile-nav-group-title">{t("Commerce")}</p>
+                      <MobileNavButton active={view === "orders"} onClick={() => navigateMobile("orders")} label={t("Customer orders")} icon="orders" />
                     </div>
                   )}
                   {hasPermission("users:manage") && (
                     <div className="mobile-nav-group">
-                      <p className="mobile-nav-group-title">Administration</p>
-                      <MobileNavButton active={view === "users"} onClick={() => navigateMobile("users")} label="User management" icon="users" />
+                      <p className="mobile-nav-group-title">{t("Administration")}</p>
+                      <MobileNavButton active={view === "users"} onClick={() => navigateMobile("users")} label={t("User management")} icon="users" />
                     </div>
                   )}
                 </nav>
               )}
             </div>
             <div className="breadcrumb">
-              <span>Workspace</span><Icon name="chevron" size={14} /><b>{viewLabel(view)}</b>
+              <span>{t("Workspace")}</span><Icon name="chevron" size={14} /><b>{t(viewLabel(view))}</b>
             </div>
           </div>
           <div className="topbar-right">
-            <div className="topbar-db"><span className={`status-dot ${lastUpdated && !error ? "" : "status-offline"}`} /> {lastUpdated && !error ? "Database live" : "Database offline"}</div>
+            <div className="topbar-db"><span className={`status-dot ${lastUpdated && !error ? "" : "status-offline"}`} /> {t(lastUpdated && !error ? "Database live" : "Database offline")}</div>
+            <LanguageMenu />
             <div className="profile-menu-container" ref={profileMenuRef}>
               <button
                 className="profile-chip"
                 type="button"
                 onClick={() => setProfileMenuOpen((open) => !open)}
-                aria-label={`Account menu for ${session.user.fullName}`}
+                aria-label={t("Account menu for {name}", { name: session.user.fullName })}
                 aria-expanded={profileMenuOpen}
                 aria-controls="profile-actions"
               >
                 <span className="profile-avatar">{session.user.fullName.slice(0, 1).toUpperCase()}</span>
-                <span className="profile-details"><b>{session.user.fullName}</b><small>{session.user.roles.map(roleLabel).join(", ")}</small></span>
+                <span className="profile-details"><b>{session.user.fullName}</b><small>{session.user.roles.map((role) => t(roleLabel(role))).join(", ")}</small></span>
                 <Icon name="chevron" size={14} className={`profile-menu-chevron ${profileMenuOpen ? "is-open" : ""}`} />
               </button>
               {profileMenuOpen && (
                 <div className="profile-dropdown" id="profile-actions">
                   <div className="profile-dropdown-summary">
                     <b>{session.user.fullName}</b>
-                    <span>{session.user.roles.map(roleLabel).join(", ")}</span>
+                    <span>{session.user.roles.map((role) => t(roleLabel(role))).join(", ")}</span>
                   </div>
                   {hasPermission("users:manage") && (
                     <button className="profile-dropdown-item" type="button" onClick={() => { setProfileMenuOpen(false); setView("users"); }}>
-                      <Icon name="users" size={17} /><span>User management</span>
+                      <Icon name="users" size={17} /><span>{t("User management")}</span>
                     </button>
                   )}
                   <div className="profile-dropdown-divider" />
                   <button className="profile-dropdown-item sign-out-item" type="button" onClick={() => void logout()}>
-                    <Icon name="logout" size={17} /><span>Sign out</span>
+                    <Icon name="logout" size={17} /><span>{t("Sign out")}</span>
                   </button>
                 </div>
               )}
@@ -404,7 +410,7 @@ function App() {
             </div>
           )}
           {loading ? (
-            <div className="loading-panel">Loading factory data…</div>
+            <div className="loading-panel">{t("Loading factory data…")}</div>
           ) : (
             <>
               {view === "overview" && (
@@ -486,21 +492,22 @@ function MobileNavButton(props: { active: boolean; onClick: () => void; label: s
 }
 
 function FarmersView(props: { farmers: Farmer[]; onSubmit: (event: FormEvent<HTMLFormElement>) => void; canWrite: boolean }) {
+  const { t } = useI18n();
   return (
     <>
       <div className="page-heading">
-        <div><p className="eyebrow">SUPPLY CHAIN</p><h1>Farmers</h1><p className="subtitle">Manage growers and cooperatives supplying the factory.</p></div>
+        <div><p className="eyebrow">{t("SUPPLY CHAIN")}</p><h1>{t("Farmers")}</h1><p className="subtitle">{t("Manage growers and cooperatives supplying the factory.")}</p></div>
       </div>
       <div className={`grid gap-5 ${props.canWrite ? "xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]" : ""}`}>
         <section className="content-card">
-          <div className="section-heading"><div><h2>Farmer directory</h2><p>{props.farmers.length} registered</p></div></div>
-          <div className="overflow-x-auto"><table><thead><tr><th>Farmer</th><th>Code</th><th>Phone</th><th>Village</th></tr></thead>
+          <div className="section-heading"><div><h2>{t("Farmer directory")}</h2><p>{t("{count} registered", { count: props.farmers.length })}</p></div></div>
+          <div className="overflow-x-auto"><table><thead><tr><th>{t("Farmer")}</th><th>{t("Code")}</th><th>{t("Phone")}</th><th>{t("Village")}</th></tr></thead>
             <tbody>{props.farmers.length === 0 ? <EmptyRow columns={4} label="No farmers yet. Add the first farmer using the form." /> : props.farmers.map((farmer) => (
               <tr key={farmer.id}><td className="font-medium text-slate-800">{farmer.fullName}</td><td><span className="code-tag">{farmer.farmerCode}</span></td><td>{farmer.phone || "—"}</td><td>{farmer.village || "—"}</td></tr>
             ))}</tbody></table></div>
         </section>
         {props.canWrite && <section className="content-card h-fit">
-          <div className="section-heading"><div><h2>Add farmer</h2><p>Enter the grower’s contact details</p></div></div>
+          <div className="section-heading"><div><h2>{t("Add farmer")}</h2><p>{t("Enter the grower’s contact details")}</p></div></div>
           <form onSubmit={props.onSubmit} className="space-y-4">
             <Field label="Full name" name="fullName" required placeholder="e.g. Aline Mukamana" />
             <Field label="Phone number" name="phone" placeholder="+250 7xx xxx xxx" />
@@ -519,27 +526,28 @@ function IntakesView(props: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   canWrite: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <>
       <div className="page-heading">
-        <div><p className="eyebrow">RAW MATERIALS</p><h1>Avocado intake</h1><p className="subtitle">Record avocado deliveries, quality measurements, and accepted stock.</p></div>
+        <div><p className="eyebrow">{t("RAW MATERIALS")}</p><h1>{t("Avocado intake")}</h1><p className="subtitle">{t("Record avocado deliveries, quality measurements, and accepted stock.")}</p></div>
       </div>
       <div className={`grid gap-5 ${props.canWrite ? "xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,0.9fr)]" : ""}`}>
         <section className="content-card">
-          <div className="section-heading"><div><h2>Recent avocado deliveries</h2><p>Each accepted intake creates a traceable inventory batch.</p></div></div>
+          <div className="section-heading"><div><h2>{t("Recent avocado deliveries")}</h2><p>{t("Each accepted intake creates a traceable inventory batch.")}</p></div></div>
           <IntakeTable intakes={props.intakes} />
         </section>
         {props.canWrite && <section className="content-card h-fit">
-          <div className="section-heading"><div><h2>Record avocado intake</h2><p>Net and accepted weights are calculated automatically.</p></div></div>
-          {props.farmers.length === 0 ? <p className="empty-note">Register a farmer before recording an intake.</p> : (
+          <div className="section-heading"><div><h2>{t("Record avocado intake")}</h2><p>{t("Net and accepted weights are calculated automatically.")}</p></div></div>
+          {props.farmers.length === 0 ? <p className="empty-note">{t("Register a farmer before recording an intake.")}</p> : (
             <form onSubmit={props.onSubmit} className="space-y-4">
-              <label className="field-label">Farmer<select name="farmerId" required defaultValue=""><option value="" disabled>Select farmer</option>{props.farmers.map((farmer) => <option key={farmer.id} value={farmer.id}>{farmer.fullName} · {farmer.farmerCode}</option>)}</select></label>
+              <label className="field-label">{t("Farmer")}<select name="farmerId" required defaultValue=""><option value="" disabled>{t("Select farmer")}</option>{props.farmers.map((farmer) => <option key={farmer.id} value={farmer.id}>{farmer.fullName} · {farmer.farmerCode}</option>)}</select></label>
               <Field label="Avocado variety" name="variety" required placeholder="Hass, Fuerte…" />
               <div className="grid grid-cols-2 gap-3"><Field label="Gross weight (kg)" name="grossWeightKg" type="number" step="0.001" min="0.001" required /><Field label="Tare weight (kg)" name="tareWeightKg" type="number" step="0.001" min="0" required /></div>
               <div className="grid grid-cols-2 gap-3"><Field label="Rejected (kg)" name="rejectedWeightKg" type="number" step="0.001" min="0" defaultValue="0" /><Field label="Dry matter (%)" name="dryMatterPercent" type="number" step="0.01" min="0" max="100" placeholder="Optional" /></div>
               <Field label="Price per accepted kg (RWF)" name="pricePerKg" type="number" step="0.01" min="0" defaultValue="0" required />
-              <p className="form-hint">Pricing is entered manually for now. Dry-matter-based pricing rules can be added after the factory’s formula is confirmed.</p>
-              <button className="primary-button w-full">Save avocado intake & create batch</button>
+              <p className="form-hint">{t("Pricing is entered manually for now. Dry-matter-based pricing rules can be added after the factory’s formula is confirmed.")}</p>
+              <button className="primary-button w-full">{t("Save avocado intake & create batch")}</button>
             </form>
           )}
         </section>}
@@ -549,11 +557,12 @@ function IntakesView(props: {
 }
 
 function IntakeTable({ intakes }: { intakes: Intake[] }) {
+  const { t, locale } = useI18n();
   return (
-    <div className="overflow-x-auto"><table><thead><tr><th>Delivery</th><th>Farmer</th><th>Variety</th><th>Accepted</th><th>Batch</th></tr></thead>
+    <div className="overflow-x-auto"><table><thead><tr><th>{t("Delivery")}</th><th>{t("Farmer")}</th><th>{t("Variety")}</th><th>{t("Accepted")}</th><th>{t("Batch")}</th></tr></thead>
       <tbody>{intakes.length === 0 ? <EmptyRow columns={5} label="No intake records yet." /> : intakes.map((intake) => (
         <tr key={intake.id}>
-          <td><span className="block font-medium text-slate-800">{intake.intakeCode}</span><span className="text-xs text-slate-400">{new Date(intake.receivedAt).toLocaleDateString()}</span></td>
+          <td><span className="block font-medium text-slate-800">{intake.intakeCode}</span><span className="text-xs text-slate-400">{new Date(intake.receivedAt).toLocaleDateString(locale)}</span></td>
           <td>{intake.farmerName}</td><td>{intake.variety}</td>
           <td className="font-medium text-slate-800">{Number(intake.acceptedWeightKg).toLocaleString()} kg</td>
           <td>{intake.batchCode ? <span className="code-tag">{intake.batchCode}</span> : "—"}</td>
@@ -573,11 +582,13 @@ function Field(props: {
   step?: string;
   defaultValue?: string;
 }) {
-  return <label className="field-label">{props.label}<input name={props.name} type={props.type ?? "text"} required={props.required} placeholder={props.placeholder} min={props.min} max={props.max} step={props.step} defaultValue={props.defaultValue} /></label>;
+  const { t } = useI18n();
+  return <label className="field-label">{t(props.label)}<input name={props.name} type={props.type ?? "text"} required={props.required} placeholder={props.placeholder ? t(props.placeholder) : undefined} min={props.min} max={props.max} step={props.step} defaultValue={props.defaultValue} /></label>;
 }
 
 function EmptyRow(props: { columns: number; label: string }) {
-  return <tr><td className="empty-cell" colSpan={props.columns}>{props.label}</td></tr>;
+  const { t } = useI18n();
+  return <tr><td className="empty-cell" colSpan={props.columns}>{t(props.label)}</td></tr>;
 }
 
 export default App;

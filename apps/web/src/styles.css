@@ -72,6 +72,11 @@ button { cursor: pointer; }
 .breadcrumb > svg { color: #bdc6bc; }
 .breadcrumb b { color: #344a39; font-weight: 650; }
 .topbar-right { display: flex; align-items: center; gap: 22px; }
+.language-menu { display: inline-flex; align-items: center; }
+.language-select { min-height: 34px; border: 1px solid #dfe7dc; border-radius: 8px; background: #fff; padding: 0 9px; color: #45554a; font-size: 10px; font-weight: 620; }
+.language-select:focus-visible { outline: 2px solid #86a962; outline-offset: 2px; }
+.login-language-menu { position: absolute; top: 18px; right: 22px; z-index: 3; }
+.login-language-menu .language-select { background: #fff; }
 .topbar-db { display: flex; align-items: center; gap: 8px; color: #718475; font-size: 9px; font-weight: 620; }
 .topbar-db .status-dot { width: 6px; height: 6px; box-shadow: 0 0 0 3px #a4ca621c; }
 .profile-menu-container { position: relative; }
@@ -301,7 +306,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .page-heading .primary-button { width: 100%; }
 }
 
-.login-page { display: grid; min-height: 100vh; place-items: center; background: radial-gradient(ellipse at 15% 12%, #e8efdc 0, transparent 34%), radial-gradient(ellipse at 93% 86%, #e8eee1 0, transparent 31%), #f5f7f1; padding: 38px 24px; }
+.login-page { position: relative; display: grid; min-height: 100vh; place-items: center; background: radial-gradient(ellipse at 15% 12%, #e8efdc 0, transparent 34%), radial-gradient(ellipse at 93% 86%, #e8eee1 0, transparent 31%), #f5f7f1; padding: 38px 24px; }
 .login-layout { display: grid; width: min(1120px, 100%); min-height: 650px; grid-template-columns: 1.04fr .96fr; overflow: hidden; border: 1px solid #e3eade; border-radius: 20px; background: #fff; box-shadow: 0 24px 70px #203c2a15; }
 .login-brand-panel { position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: linear-gradient(125deg, #173c2d 0%, #245239 58%, #315e3d 100%); padding: 35px 38px 27px; color: #fff; }
 .login-brand-header, .login-story-content, .login-brand-footer { position: relative; z-index: 2; }

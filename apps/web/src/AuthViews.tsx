@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type AppUser, type PasswordResetRequest, type RoleId } from "./api";
 import { Icon } from "./Icon";
+import { LanguageMenu, useI18n } from "./i18n";
 
 const roles: RoleId[] = ["admin", "production_manager", "finance", "operations_manager"];
 const roleLabels: Record<RoleId, string> = {
@@ -15,6 +16,7 @@ export function LoginView(props: {
   onForgot: () => void;
   initialError?: string;
 }) {
+  const { t } = useI18n();
   const [error, setError] = useState(props.initialError ?? "");
   const [submitting, setSubmitting] = useState(false);
 
@@ -26,7 +28,7 @@ export function LoginView(props: {
     try {
       await props.onLogin(String(form.get("email") ?? ""), String(form.get("password") ?? ""));
     } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : "Could not sign in.");
+      setError(loginError instanceof Error ? loginError.message : t("Could not sign in."));
     } finally {
       setSubmitting(false);
     }
@@ -34,25 +36,26 @@ export function LoginView(props: {
 
   return (
     <main className="login-page">
+      <LanguageMenu className="login-language-menu" />
       <div className="login-layout">
         <WorkspaceBrandPanel />
         <section className="login-card">
           <div className="login-card-heading">
-            <p className="eyebrow">YOUR FACTORY WORKSPACE</p>
-            <h2>Welcome back</h2>
-            <p>Sign in with the account provided by your administrator.</p>
+            <p className="eyebrow">{t("YOUR FACTORY WORKSPACE")}</p>
+            <h2>{t("Welcome back")}</h2>
+            <p>{t("Sign in with the account provided by your administrator.")}</p>
           </div>
           <form onSubmit={submit} className="login-form">
-            <label className="login-field">Email address<input name="email" type="email" autoComplete="username" placeholder="you@company.com" required /></label>
-            <label className="login-field">Password<input name="password" type="password" autoComplete="current-password" placeholder="Enter your password" required /></label>
+            <label className="login-field">{t("Email address")}<input name="email" type="email" autoComplete="username" placeholder="you@company.com" required /></label>
+            <label className="login-field">{t("Password")}<input name="password" type="password" autoComplete="current-password" placeholder={t("Enter your password")} required /></label>
             {error && <p className="module-error" role="alert">{error}</p>}
             <button className="primary-button login-submit" disabled={submitting}>
-              {submitting ? "Signing in…" : "Sign in to workspace"}
+              {submitting ? t("Signing in…") : t("Sign in to workspace")}
               {!submitting && <Icon name="chevron" size={16} />}
             </button>
-            <button type="button" className="forgot-password-link" onClick={props.onForgot}>Forgot password?</button>
+            <button type="button" className="forgot-password-link" onClick={props.onForgot}>{t("Forgot password?")}</button>
           </form>
-          <div className="login-card-footer"><span className="login-lock"><Icon name="quality" size={14} /></span><span>Secure access · Accounts are managed by your factory administrator.</span></div>
+          <div className="login-card-footer"><span className="login-lock"><Icon name="quality" size={14} /></span><span>{t("Secure access · Accounts are managed by your factory administrator.")}</span></div>
         </section>
       </div>
     </main>
@@ -60,24 +63,25 @@ export function LoginView(props: {
 }
 
 function WorkspaceBrandPanel() {
+  const { t } = useI18n();
   return (
     <section className="login-brand-panel">
       <div className="login-brand-header">
         <div className="brand-mark logo-mark"><img src="/afrizola-avocado-logo.png" alt="Afrizola avocado logo" /></div>
-        <div><b>Afrizola</b><span>Workspace Management</span></div>
+        <div><b>Afrizola</b><span>{t("Workspace Management")}</span></div>
       </div>
       <div className="login-story-content">
-        <div className="hero-eyebrow"><span className="hero-live-dot" /> FACTORY OPERATIONS</div>
-        <h1>From harvest to <span>high-quality oil.</span></h1>
-        <p>One workspace to keep every delivery, production run, and quality check connected.</p>
+        <div className="hero-eyebrow"><span className="hero-live-dot" /> {t("FACTORY OPERATIONS")}</div>
+        <h1>{t("From harvest to ")}<span>{t("high-quality oil.")}</span></h1>
+        <p>{t("One workspace to keep every delivery, production run, and quality check connected.")}</p>
         <div className="login-feature-grid">
-          <div className="login-feature"><span className="login-feature-icon orange"><Icon name="intake" size={17} /></span><span><b>Avocado intake</b><small>Trace every delivery</small></span></div>
-          <div className="login-feature"><span className="login-feature-icon green"><Icon name="production" size={17} /></span><span><b>Production</b><small>Follow each batch</small></span></div>
-          <div className="login-feature"><span className="login-feature-icon purple"><Icon name="quality" size={17} /></span><span><b>Quality control</b><small>Keep standards visible</small></span></div>
-          <div className="login-feature"><span className="login-feature-icon blue"><Icon name="orders" size={17} /></span><span><b>Customer orders</b><small>Stay on top of demand</small></span></div>
+          <div className="login-feature"><span className="login-feature-icon orange"><Icon name="intake" size={17} /></span><span><b>{t("Avocado intake")}</b><small>{t("Trace every delivery")}</small></span></div>
+          <div className="login-feature"><span className="login-feature-icon green"><Icon name="production" size={17} /></span><span><b>{t("Production")}</b><small>{t("Follow each batch")}</small></span></div>
+          <div className="login-feature"><span className="login-feature-icon purple"><Icon name="quality" size={17} /></span><span><b>{t("Quality control")}</b><small>{t("Keep standards visible")}</small></span></div>
+          <div className="login-feature"><span className="login-feature-icon blue"><Icon name="orders" size={17} /></span><span><b>{t("Customer orders")}</b><small>{t("Stay on top of demand")}</small></span></div>
         </div>
       </div>
-      <div className="login-brand-footer"><span className="hero-live-dot" /> Connected factory workspace</div>
+      <div className="login-brand-footer"><span className="hero-live-dot" /> {t("Connected factory workspace")}</div>
       <div className="login-leaf-art"><Icon name="leaf" size={300} strokeWidth={0.75} /></div>
     </section>
   );
